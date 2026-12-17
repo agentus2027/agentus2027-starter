@@ -1,0 +1,10 @@
+data/
+downloads/
+runs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.pt
+*.pth
+examples/

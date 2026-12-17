@@ -1,0 +1,8 @@
+# Declare every weight file shipped in your image (required for the final test phase).
+# The public baseline ships no weights.
+weights: []
+# Example entry:
+# - path: /opt/agent/weights/router.safetensors
+#   origin: "trained by the team on the official train split"
+#   base_model: "<name and revision of any pretrained model you started from>"
+#   licence: "<SPDX id or URL of the licence text>"

@@ -1,0 +1,3 @@
+#!/bin/sh
+# agent route|execute|run [options]  ->  python -m baseline.agent with /input and /output
+exec python -m baseline.agent "$@"

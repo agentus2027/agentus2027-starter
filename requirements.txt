@@ -1,0 +1,7 @@
+# Python >= 3.10 (tested with 3.12).
+# scripts/ use the standard library only; the baseline and the tests need:
+numpy>=1.24
+Pillow>=10
+pytest>=7
+# 3D volumes (NIfTI .nii.gz) in the baseline:
+nibabel>=5

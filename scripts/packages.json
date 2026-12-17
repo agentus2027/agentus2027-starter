@@ -1,0 +1,16 @@
+{
+  "_comment": "Participant data packages. The SHA-256 values below are those of release v2.1. The organisers send the download link after your signed Data Usage Agreement is approved. Download the archives in a browser (Google Drive) and install them with --archive-dir; put the SHA-256 here or pass --sha256 on the command line. Values starting with TODO are placeholders (package not released yet).",
+  "release": "2026-12-17",
+  "packages": {
+    "train": {
+      "file": "agentus2027_train.zip",
+      "url": "TODO_FILLED_AT_RELEASE",
+      "sha256": "d84f721a9082a17562672f155d1374b39ed1c8fd2d11241a4bc29e50280c0fb8"
+    },
+    "val_inputs": {
+      "file": "agentus2027_val_inputs.zip",
+      "url": "TODO_FILLED_AT_RELEASE",
+      "sha256": "29f37fd36f037ddbb5df6301e600ad0859d3e1ff33b62988dba19e34d5e1a4c4"
+    }
+  }
+}

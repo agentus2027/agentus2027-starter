@@ -1,0 +1,13 @@
+# segmentation, 3D volume: small 3D U-Net on volumes resampled to input_size^3.
+task_id: seg_3d_tee
+input_size: 128
+model:
+  base_channels: 16
+  depth: 4
+train:
+  epochs: 150
+  batch_size: 1
+  lr: 3.0e-4
+  weight_decay: 1.0e-2
+  holdout: 0.15
+  seed: 2026

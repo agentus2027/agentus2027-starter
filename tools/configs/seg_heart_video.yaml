@@ -1,0 +1,14 @@
+# segmentation, cine loop: per-frame 2D U-Net (every frame of the train loops has a mask).
+task_id: seg_heart_video
+input_size: 256
+model:
+  base_channels: 32
+  depth: 5
+train:
+  epochs: 40
+  batch_size: 16
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  frames_per_case: 4         # random frames drawn per loop and epoch
+  holdout: 0.15
+  seed: 2026

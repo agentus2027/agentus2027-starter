@@ -1,0 +1,14 @@
+# segmentation, 2D image. Task type, classes and names come from tasks.json.
+task_id: seg_pubic_symphysis_head
+input_size: 256
+model:
+  encoder: resnet34          # any segmentation-models-pytorch encoder, e.g. mit_b0 (SegFormer-B0), efficientnet-b0
+  encoder_weights: imagenet  # downloaded once at training time; null = random init
+train:
+  epochs: 50
+  batch_size: 16
+  lr: 2.0e-4
+  head_lr_mult: 10           # decoder + head learn 10x faster than the encoder
+  weight_decay: 1.0e-4
+  holdout: 0.15              # train-internal holdout for model selection (val has no labels)
+  seed: 2026

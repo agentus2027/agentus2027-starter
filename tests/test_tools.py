@@ -1,0 +1,86 @@
+"""Smoke tests of the task-tool training code on a tiny synthetic train split (CPU, random init)."""
+import csv
+import json
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+pytest.importorskip("segmentation_models_pytorch")
+pytest.importorskip("yaml")
+from PIL import Image  # noqa: E402
+
+TASKS = {
+    "seg_x": {"modality": "image", "output_type": "segmentation", "label_map": {"0": "bg", "1": "lesion"},
+              "background_label_id": 0},
+    "cls_x": {"modality": "image", "output_type": "classification", "class_map": {"0": "a", "1": "b", "2": "c"}},
+    "det_x": {"modality": "image", "output_type": "detection", "class_map": {"0": "nodule"}, "detection_class_id": 0},
+    "reg_x": {"modality": "image", "output_type": "regression", "point_names": ["p1", "p2"]},
+}
+
+
+def _write_csv(path, rows):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+@pytest.fixture()
+def train_dir(tmp_path):
+    root = tmp_path / "train"
+    for d in ("images", "manifests", "annotations/seg_x"):
+        (root / d).mkdir(parents=True)
+    (root / "tasks.json").write_text(json.dumps(TASKS))
+    rng = np.random.default_rng(0)
+    rows = {t: [] for t in TASKS}
+    for i in range(8):
+        h, w = 50 + i, 70
+        img = rng.integers(0, 255, (h, w), dtype=np.uint8)
+        name = f"images/img_{i:06d}.png"
+        Image.fromarray(img).save(root / name)
+        mask = np.zeros((h, w), np.uint8)
+        mask[10:30, 20:40] = 255  # 0/255 binary mask, as in some packages
+        Image.fromarray(mask).save(root / f"annotations/seg_x/case_{i}.png")
+        base = {"case_id": f"case_{i}", "image_path": name, "height": h, "width": w}
+        rows["seg_x"].append({**base, "mask_path": f"annotations/seg_x/case_{i}.png"})
+        rows["cls_x"].append({**base, "mask": i % 3})
+        for k in range(1 + i % 2):  # one or two boxes per image
+            rows["det_x"].append({**base, "x_min": 5 + 30 * k, "y_min": 5, "x_max": 25 + 30 * k, "y_max": 20})
+        rows["reg_x"].append({**base, "point_1_xy": "[10.0, 12.5]", "point_2_xy": "[60.0, 40.0]"})
+    for t, r in rows.items():
+        _write_csv(root / "manifests" / f"{t}.csv", r)
+    return root
+
+
+@pytest.mark.parametrize("task", sorted(TASKS))
+def test_train_then_predict_holdout(tmp_path, train_dir, task):
+    from tools import predict, train
+    cfg = tmp_path / f"{task}.yaml"
+    cfg.write_text(f"task_id: {task}\ninput_size: 64\nmodel:\n  encoder: resnet18\n"
+                   "train:\n  epochs: 1\n  batch_size: 4\n  lr: 1.0e-3\n  holdout: 0.25\n  seed: 1\n")
+    runs = tmp_path / "runs"
+    assert train.main(["--config", str(cfg), "--data", str(train_dir), "--out", str(runs),
+                       "--no-pretrained", "--workers", "0", "--device", "cpu"]) == 0
+    assert (runs / task / "best.pt").is_file()
+    hold = json.loads((runs / task / "holdout.json").read_text())
+    assert hold["holdout_keys"] and not set(hold["holdout_keys"]) & set(hold["train_keys"])
+    out = tmp_path / "pred"
+    assert predict.main(["--models", str(runs), "--input", str(train_dir), "--holdout", task,
+                         "--output", str(out), "--device", "cpu"]) == 0
+    recs = [json.loads(line) for line in (out / "reports.jsonl").read_text().splitlines()]
+    assert len(recs) == len(hold["holdout_keys"])
+    for rec, key in zip(recs, hold["holdout_keys"]):
+        assert rec["status"] == "completed" and rec["warnings"] == [] and rec["task_id"] == task
+        p = rec["prediction"]
+        h, w = np.asarray(Image.open(train_dir / key)).shape[:2]
+        otype = TASKS[task]["output_type"]
+        if otype == "segmentation":
+            assert np.asarray(Image.open(out / p["mask_path"])).shape == (h, w)
+        elif otype == "classification":
+            assert len(p["probabilities"]) == 3 and abs(sum(p["probabilities"]) - 1) < 1e-5
+        elif otype == "detection":
+            assert all(0 <= b["xyxy"][0] <= b["xyxy"][2] <= w and 0 <= b["xyxy"][1] <= b["xyxy"][3] <= h
+                       for b in p["boxes"])
+        else:
+            assert len(p["points_xy"]) == 2 and all(0 <= x <= w and 0 <= y <= h for x, y in p["points_xy"])

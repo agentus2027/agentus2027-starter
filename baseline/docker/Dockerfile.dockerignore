@@ -1,0 +1,7 @@
+# allow-list: only what the image needs (never the data packages, except the task catalogue)
+*
+!baseline/**
+!tools/**
+# trained tools, if you ship them: !runs/tools/**
+!data/train/tasks.json
+**/__pycache__
