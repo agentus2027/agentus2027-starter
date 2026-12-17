@@ -44,8 +44,9 @@ your data package disagree, `tasks.json` is authoritative. Old IDs of renamed ta
 1. Register your team on Codabench.
 2. Download the [Data Usage Agreement](https://agentus2027.github.io/isbi2027/assets/AgentUS_2027_Data_Usage_Agreement.pdf).
    Every team member signs it. Then email the signed copies to **agentus.challenge@gmail.com**.
-3. Once your agreement is approved, the organisers send the download links and the SHA-256 of
-   each package. Your Codabench registration is also approved at this point.
+3. Once your agreement is approved, the organisers share the Google Drive data folder with the email
+   addresses of your team. Your Codabench registration is also approved at this point.
+   The SHA-256 of each package is already pinned in `scripts/packages.json`.
 
 The full terms are in the agreement and on the challenge site. Key points:
 
@@ -63,27 +64,24 @@ Python 3.10 or newer (tested with 3.12).
 
 ```bash
 pip install -r requirements.txt
-# 1. open the Google Drive link you received in a browser and download the archive (keep its name, agentus2027_train.zip)
-# 2. verify and install it, with the SHA-256 you received:
-python scripts/download_data.py --archive-dir ~/Downloads --packages train --sha256 train=<SHA-256>
+# 1. open the shared Google Drive folder in a browser and download the archives (keep their names)
+# 2. verify and install them (SHA-256 pinned in scripts/packages.json):
+python scripts/download_data.py --archive-dir ~/Downloads
 python scripts/check_data.py --checksums              # re-check at any time
 ```
 
 The packages are hosted on Google Drive. For large files Drive answers a script with an HTML confirmation
 page instead of the archive, so download them in a browser and use `--archive-dir`. If a browser saved the
-file under another name (for example `agentus2027_train (1).zip`), rename it. Instead of passing `--sha256`
-you can write the value into `scripts/packages.json`. For a direct link that returns the file itself, the
+file under another name (for example `agentus2027_train (1).zip`), rename it. The SHA-256 values are pinned
+in `scripts/packages.json`. For a direct link that returns the file itself, the
 script can also download it (`--url train=<link>`); it stops with an error if it receives an HTML page.
 
-Data release **v2** (15 December 2026) contains both packages, `train` and `val_inputs`; use v2 only and do
-not mix it with files of an earlier release. Download both archives into one folder and install them together:
-
-```bash
-python scripts/download_data.py --archive-dir ~/Downloads --sha256 train=<SHA-256> --sha256 val_inputs=<SHA-256>
-```
+Data release **v2.1** (17 December 2026) contains both packages, `train` and `val_inputs`; use v2.1 only and do
+not mix it with files of an earlier release. Download both archives into one folder and install them together
+(`--sha256 <package>=<hex>` overrides the pinned value if the organisers announce a new release).
 
 Both scripts also work with `train` alone (they install / check whatever is present and say that
-`val_inputs` is not installed yet); add it later with `--packages val_inputs --sha256 val_inputs=<SHA-256>`.
+`val_inputs` is not installed yet); add it later with `--packages val_inputs`.
 
 `download_data.py` makes these guarantees:
 
@@ -139,7 +137,7 @@ from the training requests (routing labels removed; they go to `examples/train_r
 next to the folder, for local scoring of your router) and run the baseline on it:
 
 ```bash
-python scripts/download_data.py --archive-dir ~/Downloads --packages train --sha256 train=<SHA-256>  # -> data/train
+python scripts/download_data.py --archive-dir ~/Downloads --packages train   # -> data/train
 python scripts/make_requests.py --from data/train -n 40 --out examples/train_requests
 python -m baseline.agent run --input examples/train_requests --output runs/train_demo  # routing.jsonl, reports.jsonl, artifacts/
 python -m pytest                                                                    # tests
