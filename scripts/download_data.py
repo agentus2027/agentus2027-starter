@@ -365,8 +365,8 @@ def main(argv=None) -> int:
         else:
             wanted = released(cfg, urls, a.archive_dir)
             if not wanted:
-                raise DataError("no package released yet: fill scripts/packages.json, pass --url train=<link>, "
-                                "or download the archive and use --archive-dir")
+                raise DataError("no archive found: download agentus2027_train.zip / agentus2027_val_inputs.zip from "
+                                "the shared Google Drive folder and pass that folder with --archive-dir")
             print(f"packages: {', '.join(wanted)}")
         for p in wanted:
             if p not in PACKAGES:
