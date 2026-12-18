@@ -149,6 +149,9 @@ python -m tools.train --config tools/configs/seg_breast_tumor.yaml --data data/t
 python -m baseline.agent run --input examples/train_requests --output runs/train_demo --models runs/tools  # trained tools where available
 ```
 
+Use `scripts/make_requests.py --cases-file FILE` (one `case_id` or input path per line) for a targeted
+set, optionally with `--include-out-of-scope`; use `--all` to keep every training request.
+
 **Validation phase**: the same commands on the validation inputs (`data/val_inputs`).
 
 ```bash

@@ -56,6 +56,33 @@ def test_requests_run_through_the_baseline(tmp_path):
     assert len((tmp_path / "run" / "routing.jsonl").read_text().splitlines()) == 2
 
 
+def test_cases_file_selects_case_ids_and_paths_with_optional_out_of_scope(tmp_path):
+    src = _train_with_modalities(tmp_path)
+    recs = mr.load(src / "instructions.jsonl")
+    target = recs[0]
+    companion = dict(target, request_id="train_999998", case_id="case_999998",
+                     instruction="This request is out of scope.", gold_task_id="out_of_scope", category="out_of_scope")
+    recs.append(companion)
+    (src / "instructions.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+    cases = tmp_path / "cases.txt"
+    cases.write_text(f"{target['case_id']}\nvolumes/vol_000004.nii.gz\n")
+    out = tmp_path / "selected"
+    assert mr.main(["--from", str(src), "--cases-file", str(cases), "--out", str(out)]) == 0
+    selected = mr.load(out / "requests.jsonl")
+    assert [r["request_id"] for r in selected] == [target["request_id"], "train_000200"]
+    assert mr.main(["--from", str(src), "--cases-file", str(cases), "--include-out-of-scope",
+                    "--out", str(out)]) == 0
+    selected = mr.load(out / "requests.jsonl")
+    assert [r["request_id"] for r in selected] == [target["request_id"], "train_000200", "train_999998"]
+
+
+def test_all_keeps_every_request(tmp_path):
+    src = _train_with_modalities(tmp_path)
+    out = tmp_path / "all"
+    assert mr.main(["--from", str(src), "--all", "--out", str(out)]) == 0
+    assert len(mr.load(out / "requests.jsonl")) == len(mr.load(src / "instructions.jsonl"))
+
+
 def test_unicode_line_separators_in_instructions(tmp_path):
     """U+2028 / U+0085 inside an instruction do not split the record in any data script."""
     import check_data
