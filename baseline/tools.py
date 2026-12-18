@@ -46,9 +46,17 @@ def _save_png(mask: np.ndarray, path: Path) -> None:
     Image.fromarray(mask.astype(np.uint8)).save(path)
 
 
+def check_modality(task_id: str, spec: dict, request: dict) -> None:
+    expected = normalize_modality(spec.get("modality"))
+    actual = normalize_modality((request.get("input") or {}).get("modality"))
+    if actual != expected:
+        raise ToolError("modality_mismatch", f"task {task_id} expects {expected}, input is {actual}")
+
+
 def run_tool(task_id: str, spec: dict, request: dict, input_root: Path, output_root: Path,
              artifacts_dir: str = "artifacts") -> tuple[dict, list[int] | None]:
     """Return (prediction, present_labels). ``request`` never contains the instruction here."""
+    check_modality(task_id, spec, request)
     inp = request["input"]
     src = input_root / inp["path"]
     if not src.is_file():

@@ -155,6 +155,8 @@ class ModelZoo:
         return self._ckpt(task_id) is not None
 
     def __call__(self, task_id, spec, request, input_root, output_root, artifacts_dir="artifacts"):
+        from baseline.tools import check_modality
+        check_modality(task_id, spec, request)
         if not self.has(task_id):
             from baseline.tools import STUB_WARNING, run_tool
             pred, present = run_tool(task_id, spec, request, input_root, output_root, artifacts_dir)

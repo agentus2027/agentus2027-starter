@@ -265,6 +265,16 @@ def test_volume_and_volume_3d_are_one_modality(tmp_path, spec_modality, request_
         assert z["mask"].shape == (4, 5, 6)
 
 
+def test_run_tool_rejects_request_modality_that_does_not_match_task(tmp_path):
+    spec = {"modality": "video", "output_type": "segmentation", "label_map": {"0": "background"},
+            "background_label_id": 0}
+    request = {"request_id": "r0", "input": {"path": "images/x.png", "modality": "image"}}
+    with pytest.raises(tools.ToolError) as exc:
+        tools.run_tool("seg_heart_video", spec, request, tmp_path, tmp_path / "out")
+    assert exc.value.code == "modality_mismatch"
+    assert "expects video, input is image" in str(exc.value)
+
+
 def test_real_train_catalogue_3d_task_is_volume_3d():
     """With the real train package installed (data/train), the 3D task matches volume_3d requests."""
     from pathlib import Path
