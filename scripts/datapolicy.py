@@ -15,6 +15,9 @@ from __future__ import annotations
 import re
 
 PACKAGES = ("train", "val_inputs")
+# printed (as a note, not an error) while only the train package is installed
+VAL_NOT_YET = ("val_inputs not installed yet: it is shared on 5 January 2027, when the Validation phase opens; "
+               "only the train package is distributed until then.")
 
 # top-level entries allowed in each package (directories end with "/")
 ALLOWED_TOP = {

@@ -8,8 +8,8 @@ The packages are hosted on Google Drive: download them in a browser, then use ``
 large files Drive answers a script with an HTML confirmation page, which is refused here.
 
 By default every package that is released (a link in ``packages.json`` / ``--url``, or with
-``--archive-dir`` an archive in that folder) is installed. During the training phase only ``train``
-is released; ``val_inputs`` follows at the start of the validation phase.
+``--archive-dir`` an archive in that folder) is installed. Until the Validation phase opens on
+5 January 2027 only ``train`` is distributed; ``val_inputs`` is shared then.
 
 Steps, for each package (``train``, ``val_inputs``):
 
@@ -48,7 +48,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import check_data  # noqa: E402
-from datapolicy import (PACKAGES, VAL_INPUT_KEYS, VAL_META_COLUMNS, VAL_REQUEST_KEYS,  # noqa: E402
+from datapolicy import (PACKAGES, VAL_INPUT_KEYS, VAL_META_COLUMNS, VAL_NOT_YET, VAL_REQUEST_KEYS,  # noqa: E402
                         forbidden_reason)
 
 PLACEHOLDER_PREFIX = "TODO"
@@ -443,8 +443,7 @@ def main(argv=None) -> int:
         return 1
     print(f"Data ready in {a.data} (check_data: OK)")
     if not (a.data / "val_inputs").is_dir():
-        print("val_inputs not installed yet: it is released at the start of the validation phase; "
-              "re-run with --packages val_inputs then.")
+        print(f"Note: {VAL_NOT_YET} Then download it and run this script with --packages val_inputs.")
     return 0
 
 

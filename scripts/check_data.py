@@ -5,7 +5,7 @@
     python scripts/check_data.py --packages train  # require only the train package
 
 By default every participant package that is installed is checked, and at least one must be
-installed (the validation inputs are released later than the train package).
+installed (``val_inputs`` is shared on 5 January 2027, when the Validation phase opens).
 
 Fails (exit 1) if it finds test data, labelled validation data, organiser reference files
 (``reference_*``, ``hidden``, ``private``, gold files), hidden / dot files, label material or routing
@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from datapolicy import (FORBIDDEN_PART, PACKAGES, REQUIRED_TOP, ROOT_EXTRA, VAL_INPUT_KEYS, VAL_META_COLUMNS,  # noqa: E402
-                        VAL_REQUEST_KEYS, forbidden_reason, is_hidden_name)
+                        VAL_NOT_YET, VAL_REQUEST_KEYS, forbidden_reason, is_hidden_name)
 
 PROGRESS_FILES = 2000
 PROGRESS_SECONDS = 5.0
@@ -87,7 +87,8 @@ def check(data: Path, require=None, checksums: bool = False) -> list[str]:
         problems.append(f"{entry.name}: not part of the participant data (only {', '.join(PACKAGES)})")
     for name in require:
         if not (data / name).is_dir():
-            problems.append(f"{name}: package missing")
+            note = " (it is shared on 5 January 2027)" if name == "val_inputs" else ""
+            problems.append(f"{name}: package missing{note}")
     for name in PACKAGES:
         pkg = data / name
         if not pkg.is_dir():
@@ -189,7 +190,7 @@ def main(argv=None) -> int:
     have = installed(a.data)
     print(f"OK: {a.data} holds only participant data (installed: {', '.join(have)}).")
     if "val_inputs" not in have:
-        print("Note: val_inputs not installed yet; it is released at the start of the validation phase.")
+        print(f"Note: {VAL_NOT_YET}")
     return 0
 
 

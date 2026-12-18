@@ -46,6 +46,8 @@ your data package disagree, `tasks.json` is authoritative. Old IDs of renamed ta
    Every team member signs it. Then email the signed copies to **agentus.challenge@gmail.com**.
 3. Once your agreement is approved, the organisers share the Google Drive data folder with the email
    addresses of your team. Your Codabench registration is also approved at this point.
+   The folder holds the `train` package now; the validation inputs (`val_inputs`) are added to it on
+   **5 January 2027**, when the Validation phase opens.
    The SHA-256 of each package is already pinned in `scripts/packages.json`.
 
 The full terms are in the agreement and on the challenge site. Key points:
@@ -80,12 +82,15 @@ script can also download it (`--url train=<link>`); it stops with an error if it
 Extraction and per-file checksum verification can take tens of minutes on Windows/NTFS. Both data scripts
 print file counts, throughput and an ETA at least every 2,000 files or five seconds while they work.
 
-Data release **v2.1** (17 December 2026) contains both packages, `train` and `val_inputs`; use v2.1 only and do
-not mix it with files of an earlier release. Download both archives into one folder and install them together
+Data release **v2.1** (17 December 2026) consists of `train`, distributed now, and `val_inputs`, shared on
+**5 January 2027** when the Validation phase opens. Use v2.1 only and do not mix it with files of an earlier
+release. The SHA-256 of both archives is already pinned in `scripts/packages.json`
 (`--sha256 <package>=<hex>` overrides the pinned value if the organisers announce a new release).
 
-Both scripts also work with `train` alone (they install / check whatever is present and say that
-`val_inputs` is not installed yet); add it later with `--packages val_inputs`.
+Until then, install and check `train` alone: both scripts install / check whatever is present and print a
+note (not an error) that `val_inputs` is not installed yet. On 5 January 2027, download
+`agentus2027_val_inputs.zip` into the same folder and run
+`python scripts/download_data.py --archive-dir ~/Downloads --packages val_inputs`.
 
 `download_data.py` makes these guarantees:
 
@@ -109,7 +114,7 @@ data/
     instructions.jsonl              training requests WITH routing labels (gold_task_id, category, case_id)
     inputs_meta.csv                 input kind and pixel_spacing_mm (2D, where known)
     tasks.json  README.md  CHECKSUMS.sha256
-  val_inputs/            the official validation split, inputs only (no labels, reports or routing)
+  val_inputs/            the official validation split, inputs only (no labels, reports or routing; from 5 January 2027)
     images/ videos/ volumes/  requests.jsonl  inputs_meta.csv  tasks.json  README.md  CHECKSUMS.sha256
   official_splits.json   train case / input IDs and validation request / input IDs
   DOWNLOAD_LOG.json      what was verified and what was deleted
@@ -162,7 +167,8 @@ Check with `python -c "import torch; print(torch.cuda.is_available())"`.
 Use `scripts/make_requests.py --cases-file FILE` (one `case_id` or input path per line) for a targeted
 set, optionally with `--include-out-of-scope`; use `--all` to keep every training request.
 
-**Validation phase**: the same commands on the validation inputs (`data/val_inputs`).
+**Validation phase** (opens 5 January 2027, when `val_inputs` is shared): the same commands on the
+validation inputs (`data/val_inputs`).
 
 ```bash
 python -m baseline.agent run --input data/val_inputs --output runs/val [--models runs/tools]

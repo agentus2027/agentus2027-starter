@@ -6,11 +6,15 @@ this page wins. Limits marked *final values on Codabench* may still be adjusted 
 
 | phase | you submit | run by | input |
 |---|---|---|---|
-| validation | a zip on Codabench: `routing.jsonl`, `reports.jsonl`, `artifacts/` | you, on `val_inputs` | `data/val_inputs/` |
+| validation | a zip on Codabench: `routing.jsonl`, `reports.jsonl`, `artifacts/` | you, on `val_inputs` | `data/val_inputs/` (shared on 5 January 2027) |
 | final test | one Docker image | the organisers, offline | hidden test inputs |
 
 The output format is identical in both phases: the image you test locally writes exactly what you
 upload during validation.
+
+Data release v2.1: the `train` package is distributed now; the validation inputs (`val_inputs`) are shared
+on 5 January 2027, when the Validation phase opens. Until then, build validation-style request folders from
+`train` with `scripts/make_requests.py`.
 
 ## 1. Requests
 
@@ -222,7 +226,7 @@ docker run --rm --gpus all --network none --read-only --tmpfs /tmp:rw,exec,size=
 ```
 
 (`examples/train_requests` is built by `scripts/make_requests.py`; in the validation phase use
-`data/val_inputs`. Drop `--gpus all` on a machine without a GPU.)
+`data/val_inputs` once it is shared on 5 January 2027. Drop `--gpus all` on a machine without a GPU.)
 
 ## 4. Baselines
 

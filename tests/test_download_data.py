@@ -205,6 +205,7 @@ def test_train_only_release_installs_and_checks(tmp_path, capsys):
     assert _run(tmp_path, adir, shas) == 0
     out = capsys.readouterr().out
     assert "packages: train" in out and "val_inputs not installed yet" in out
+    assert "5 January 2027" in out
     data = tmp_path / "data"
     assert sorted(p.name for p in data.iterdir()) == ["DOWNLOAD_LOG.json", "official_splits.json", "train"]
     splits = json.loads((data / "official_splits.json").read_text())
@@ -212,8 +213,10 @@ def test_train_only_release_installs_and_checks(tmp_path, capsys):
     assert check_data.check(data, checksums=True) == []
     assert check_data.main(["--data", str(data)]) == 0
     assert check_data.main(["--data", str(data), "--packages", "train"]) == 0
-    assert "val_inputs not installed yet" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Note: val_inputs not installed yet" in out and "5 January 2027" in out and "FAIL" not in out
     assert check_data.main(["--data", str(data), "--packages", "train,val_inputs"]) == 1
+    assert "val_inputs: package missing (it is shared on 5 January 2027)" in capsys.readouterr().out
 
 
 def test_train_only_link_downloads_only_train(tmp_path):
