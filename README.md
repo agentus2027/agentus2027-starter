@@ -60,9 +60,11 @@ The full terms are in the agreement and on the challenge site. Key points:
 
 ## 3. Getting the data
 
-Python 3.10 or newer (tested with 3.12).
+Python 3.10 or newer (tested with 3.12). Work in a virtual environment:
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 # 1. open the shared Google Drive folder in a browser and download the archives (keep their names)
 # 2. verify and install them (SHA-256 pinned in scripts/packages.json):
@@ -146,10 +148,16 @@ python scripts/download_data.py --archive-dir ~/Downloads --packages train   # -
 python scripts/make_requests.py --from data/train -n 40 --out examples/train_requests
 python -m baseline.agent run --input examples/train_requests --output runs/train_demo  # routing.jsonl, reports.jsonl, artifacts/
 python -m pytest                                                                    # tests
-pip install -r tools/requirements.txt                                               # training needs PyTorch (pick the CUDA wheel for your GPU)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124  # example: CUDA 12.4 wheels
+pip install -r tools/requirements.txt                                               # training needs PyTorch
 python -m tools.train --config tools/configs/seg_breast_tumor.yaml --data data/train --out runs/tools
 python -m baseline.agent run --input examples/train_requests --output runs/train_demo --models runs/tools  # trained tools where available
 ```
+
+A plain `pip install -r tools/requirements.txt` may install a CPU-only PyTorch (always on Windows). Install
+PyTorch first with the wheel index that matches your GPU driver, as above; the selector at
+<https://pytorch.org/get-started/locally/> gives the right command (`cu118`, `cu124`, `cu126`, `cpu`, ...).
+Check with `python -c "import torch; print(torch.cuda.is_available())"`.
 
 Use `scripts/make_requests.py --cases-file FILE` (one `case_id` or input path per line) for a targeted
 set, optionally with `--include-out-of-scope`; use `--all` to keep every training request.
