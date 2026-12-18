@@ -12,9 +12,51 @@ from .anatomy import normalize_modality
 
 MODALITY_WORDS = {"image": "ultrasound image", "video": "ultrasound cine loop", "volume_3d": "3D ultrasound volume"}
 
+REPORT_NAMES = {
+    "cls_fetal_head_position": {
+        "left occipital anterior": "left occiput anterior",
+        "left occipital posterior": "left occiput posterior",
+        "left occipital transverse": "left occiput transverse",
+        "normal occipital anterior": "occiput anterior",
+        "normal occipital posterior": "occiput posterior",
+        "right occipital anterior": "right occiput anterior",
+        "right occipital posterior": "right occiput posterior",
+        "right occipital transverse": "right occiput transverse",
+    },
+    "cls_fetal_breech_position": {
+        "left sacral anterior": "left sacrum anterior",
+        "left sacral posterior": "left sacrum posterior",
+        "left sacral transverse": "left sacrum transverse",
+        "normal sacral anterior": "sacrum anterior",
+        "normal sacral posterior": "sacrum posterior",
+        "right sacral anterior": "right sacrum anterior",
+        "right sacral posterior": "right sacrum posterior",
+        "right sacral transverse": "right sacrum transverse",
+    },
+    "cls_liver_tumor": {"hcc": "hepatocellular carcinoma"},
+    "cls_maternal_fetal_plane": {
+        "abdomen": "fetal abdomen", "brain": "fetal brain", "femur": "fetal femur", "thorax": "fetal thorax",
+    },
+    "seg_heart": {
+        "left ventricle endocardium": "left ventricular cavity",
+        "left ventricle myocardium": "left ventricular myocardium",
+    },
+    "seg_cervical_os": {"cervix": "cervical os"},
+}
+
+LANDMARK_SENTENCES = {
+    "reg_angle_of_progression": "The pubic symphysis and fetal head landmarks are identified.",
+    "reg_cervical_length": "Both endpoints of the cervical canal are identified.",
+    "reg_femur_length": "Both ends of the femoral diaphysis are identified.",
+}
+
 
 def _names(spec: dict, key: str) -> dict[int, str]:
     return {int(k): str(v) for k, v in (spec.get(key) or {}).items()}
+
+
+def _report_name(task_id: str, name: str) -> str:
+    return REPORT_NAMES.get(task_id, {}).get(name.lower(), name)
 
 
 def write_report(task_id: str, spec: dict, modality: str, status: str, prediction: dict | None,
@@ -27,7 +69,7 @@ def write_report(task_id: str, spec: dict, modality: str, status: str, predictio
     otype = spec.get("output_type")
     findings = [f"Automated analysis of one {what} ({otype})."]
     if otype == "classification":
-        name = prediction.get("class_name")
+        name = _report_name(task_id, str(prediction.get("class_name")))
         findings.append(f"Predicted category: {name}.")
         conclusion = f"Image classified as: {name}."
     elif otype == "detection":
@@ -38,16 +80,18 @@ def write_report(task_id: str, spec: dict, modality: str, status: str, predictio
     elif otype == "regression":
         pts = prediction.get("points_xy") or []
         findings.append(f"{len(pts)} anatomical landmark(s) placed: {', '.join(map(str, spec.get('point_names') or []))}.")
+        if pts and task_id in LANDMARK_SENTENCES:
+            findings.append(LANDMARK_SENTENCES[task_id])
         conclusion = "Landmarks placed; no measurement reported."
     else:  # segmentation (image, video, volume)
         labels = _names(spec, "label_map")
         bg = spec.get("background_label_id", 0)
         present = present_labels
-        shown = [labels[i] for i in sorted(present or []) if i != bg and i in labels]
+        shown = [_report_name(task_id, labels[i]) for i in sorted(present or []) if i != bg and i in labels]
         if present is None:
             findings.append("Segmentation mask produced.")
         elif shown:
-            findings.append(f"Segmented structures: {', '.join(shown)}.")
+            findings.extend(f"The {name} is present." for name in shown)
         else:
             findings.append("No target structure segmented.")
         conclusion = "Segmentation available for review." if shown or present is None else \

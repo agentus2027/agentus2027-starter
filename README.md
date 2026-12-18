@@ -132,6 +132,9 @@ only: no baseline weights are published at this time.
 | Docker | `baseline/docker/` | template image (CPU, no weights); includes `tools/`, and `AGENT_MODELS=DIR` enables trained tools |
 | trained tools | `tools/` | training code for every task tool (one generic `train.py`, one small config per task) and `predict.py`. Adapted from a co-organiser's task-tool baseline. See `tools/README.md` |
 
+In reports, state predicted labels using their `tasks.json` names or the wording used by the training
+`gt_reports`; the template writer translates the catalogue names that differ from the report vocabulary.
+
 **Quickstart (training phase, train package only).** Build a small validation-style request folder
 from the training requests (routing labels removed; they go to `examples/train_requests.gold_routes.jsonl`
 next to the folder, for local scoring of your router) and run the baseline on it:

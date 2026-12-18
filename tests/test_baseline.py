@@ -170,6 +170,52 @@ def test_report_never_prints_the_task_id():
         assert task not in " ".join(rep.values())
 
 
+@pytest.mark.parametrize(("task_id", "class_name", "accepted_phrase"), [
+    ("cls_fetal_head_position", "Left Occipital Anterior", "left occiput anterior"),
+    ("cls_fetal_head_position", "Normal Occipital Posterior", "occiput posterior"),
+    ("cls_fetal_breech_position", "Right Sacral Transverse", "right sacrum transverse"),
+    ("cls_liver_tumor", "HCC", "hepatocellular carcinoma"),
+    ("cls_maternal_fetal_plane", "brain", "fetal brain"),
+])
+def test_report_uses_official_class_fact_vocabulary(task_id, class_name, accepted_phrase):
+    from baseline.report import write_report
+    spec = {"output_type": "classification"}
+    rep = write_report(task_id, spec, "image", "completed", {"class_name": class_name})
+    assert accepted_phrase in " ".join(rep.values()).lower()
+
+
+@pytest.mark.parametrize(("task_id", "label_map", "accepted_phrases"), [
+    ("seg_heart", {"0": "background", "1": "Left Ventricle Endocardium",
+                   "2": "Left Ventricle Myocardium", "3": "Left Atrium"},
+     ["the left ventricular cavity is present", "the left ventricular myocardium is present",
+      "the left atrium is present"]),
+    ("seg_cervical_os", {"0": "background", "1": "cervix"}, ["the cervical os is present"]),
+])
+def test_report_states_each_structure_with_official_presence_vocabulary(task_id, label_map, accepted_phrases):
+    from baseline.report import write_report
+    spec = {"output_type": "segmentation", "label_map": label_map, "background_label_id": 0}
+    rep = write_report(task_id, spec, "image", "completed", {"mask_path": "mask.png"},
+                       list(range(len(label_map))))
+    text = " ".join(rep.values()).lower()
+    assert all(phrase in text for phrase in accepted_phrases)
+
+
+@pytest.mark.parametrize(("task_id", "point_names", "landmark_sentence"), [
+    ("reg_angle_of_progression", ["PS left landmark", "PS right landmark", "FH key landmark"],
+     "the pubic symphysis and fetal head landmarks are identified"),
+    ("reg_cervical_length", ["cervical_canal_endpoint_1", "cervical_canal_endpoint_2"],
+     "both endpoints of the cervical canal are identified"),
+    ("reg_femur_length", ["femur_endpoint_1", "femur_endpoint_2"],
+     "both ends of the femoral diaphysis are identified"),
+])
+def test_report_states_anatomy_when_landmarks_are_present(task_id, point_names, landmark_sentence):
+    from baseline.report import write_report
+    spec = {"output_type": "regression", "point_names": point_names}
+    pred = {"points_xy": [[0.0, 0.0] for _ in point_names]}
+    rep = write_report(task_id, spec, "image", "completed", pred)
+    assert landmark_sentence in " ".join(rep.values()).lower()
+
+
 def test_missing_input_is_a_failed_record(fake_input, tmp_path):
     (fake_input / "videos" / "vid_000002.npz").unlink()
     out = tmp_path / "out"
