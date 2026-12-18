@@ -2,9 +2,9 @@
 
 Image-level facts only: the type of analysis, the modality, and what the prediction shows (class,
 number of boxes, segmented structures, landmarks placed). It never states measurements in mm,
-gestational age, ejection fraction or any other clinical quantity: a strong submission derives
-those from its predictions (``input.pixel_spacing_mm`` is given for 2D images whose spacing is
-known), this baseline does not.
+gestational age or measurements in mm. The trained cine-loop tool estimates ejection fraction from
+its ED/ES masks; stronger submissions can derive other clinical quantities from their predictions
+(``input.pixel_spacing_mm`` is given for 2D images whose spacing is known).
 """
 from __future__ import annotations
 
@@ -94,6 +94,8 @@ def write_report(task_id: str, spec: dict, modality: str, status: str, predictio
             findings.extend(f"The {name} is present." for name in shown)
         else:
             findings.append("No target structure segmented.")
+        if normalize_modality(modality) == "video" and prediction.get("ef_percent") is not None:
+            findings.append(f"Ejection fraction: {float(prediction['ef_percent']):.0f} %.")
         conclusion = "Segmentation available for review." if shown or present is None else \
             "Target structure not identified."
     return {"findings": " ".join(findings), "conclusion": conclusion}

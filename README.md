@@ -127,7 +127,7 @@ only: no baseline weights are published at this time.
 | router | `baseline/router.py` | zero-shot (no training on routing labels). It strips literal task IDs from the instruction, matches anatomy and action words (small multilingual lexicon) against the catalogue, and declines if nothing matches. Optional `llm` hook (any **local** model) |
 | anatomy tool | `baseline/anatomy.py` | `AnatomyTool.identify(input_path, modality)` returns the candidate tasks. The shipped `ModalityAnatomyTool` uses only the modality. Plug in your own input classifier here |
 | task tools | `baseline/tools.py` | **stubs**: first class with uniform probabilities, no box, centre landmarks, empty masks. Replace them with your models |
-| report writer | `baseline/report.py` | plain templates with image-level facts only (analysis type, predicted class, boxes, structures). It reports no measurements, gestational age or ejection fraction |
+| report writer | `baseline/report.py` | plain templates for predicted classes, boxes, structures and landmarks; video predictions that include `ef_percent` also report the ejection fraction |
 | entry point | `baseline/agent.py` | `route`, `execute` and `run`, per [docs/SUBMISSION_CONTRACT.md](docs/SUBMISSION_CONTRACT.md) |
 | Docker | `baseline/docker/` | template image (CPU, no weights); includes `tools/`, and `AGENT_MODELS=DIR` enables trained tools |
 | trained tools | `tools/` | training code for every task tool (one generic `train.py`, one small config per task) and `predict.py`. Adapted from a co-organiser's task-tool baseline. See `tools/README.md` |

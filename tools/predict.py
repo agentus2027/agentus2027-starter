@@ -35,6 +35,30 @@ from tools import common as C  # noqa: E402
 from tools import models as M  # noqa: E402
 
 
+def _area_length_volume(mask: np.ndarray) -> float:
+    """Single-plane area-length volume in pixel units; physical spacing cancels from EF."""
+    points = np.argwhere(mask)
+    if len(points) < 2:
+        return 0.0
+    centred = points - points.mean(axis=0)
+    _, vectors = np.linalg.eigh(centred.T @ centred)
+    axis = vectors[:, -1]
+    long_axis = float(np.ptp(points @ axis) + 1.0)
+    area = float(len(points))
+    return 0.85 * area * area / long_axis if long_axis > 0 else 0.0
+
+
+def video_ed_es_ef(masks: np.ndarray) -> tuple[int, int, float | None]:
+    """Return ED/ES frame indices and area-length EF from label-1 LV cavity masks."""
+    lv = masks == 1
+    area = lv.reshape(len(lv), -1).sum(1)
+    ed, es = int(area.argmax()), int(area.argmin())
+    edv, esv = _area_length_volume(lv[ed]), _area_length_volume(lv[es])
+    if edv <= 0:
+        return ed, es, None
+    return ed, es, float(np.clip(100.0 * (edv - esv) / edv, 0.0, 100.0))
+
+
 class TaskPredictor:
     def __init__(self, ckpt_path: Path, device: str | None = None):
         ck = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -94,9 +118,10 @@ class TaskPredictor:
             rel = f"{artifacts_dir}/{rid}/{fid}.png"
             C.save_png(masks[index[fid]], Path(output_root) / rel)
             out.append({"frame_id": fid, "mask_path": rel})
-        area = (masks == 1).reshape(t, -1).sum(1)  # label 1 = LV cavity: ED = largest, ES = smallest
-        pred = {"frames": out, "label_map": spec.get("label_map"), "ed_frame": int(area.argmax()),
-                "es_frame": int(area.argmin())}
+        ed, es, ef = video_ed_es_ef(masks)
+        pred = {"frames": out, "label_map": spec.get("label_map"), "ed_frame": ed, "es_frame": es}
+        if ef is not None:
+            pred["ef_percent"] = ef
         return pred, sorted(np.unique(masks).tolist())
 
     def _volume(self, spec, src, rid, output_root, artifacts_dir):

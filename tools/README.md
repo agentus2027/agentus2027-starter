@@ -86,7 +86,9 @@ python -m tools.predict --models runs/tools --input data/train --holdout seg_bre
 Outputs follow the submission format (`reports.jsonl` + `artifacts/`). All geometry is in the original
 input grid: 2D masks are PNG with the input's H x W; 3D masks are NPZ with `mask` in DHW (z, y, x) order,
 `axes` and `affine`; cine loops get one PNG per frame plus `ed_frame` / `es_frame` (frames with the largest
-and smallest left-ventricle area); boxes and landmarks are in input pixels.
+and smallest left-ventricle area) and `ef_percent`, estimated from their label-1 masks with the single-plane
+area-length method. Boxes and landmarks are in input pixels. Where the video reference includes EF, omitting
+`ef_percent` scores zero for that half of the video metric.
 
 For the Docker submission, copy the `best.pt` files you need into the image, add `torch`,
 `segmentation-models-pytorch` and `pyyaml` to `baseline/docker/requirements.txt`, set the

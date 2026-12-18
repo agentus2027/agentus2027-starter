@@ -216,6 +216,14 @@ def test_report_states_anatomy_when_landmarks_are_present(task_id, point_names, 
     assert landmark_sentence in " ".join(rep.values()).lower()
 
 
+def test_video_report_states_predicted_ejection_fraction():
+    from baseline.report import write_report
+    spec = {"output_type": "segmentation", "label_map": {"0": "background", "1": "left ventricular cavity"},
+            "background_label_id": 0}
+    rep = write_report("seg_heart_video", spec, "video", "completed", {"frames": [], "ef_percent": 74.6}, [0, 1])
+    assert "Ejection fraction: 75 %." in rep["findings"]
+
+
 def test_missing_input_is_a_failed_record(fake_input, tmp_path):
     (fake_input / "videos" / "vid_000002.npz").unlink()
     out = tmp_path / "out"

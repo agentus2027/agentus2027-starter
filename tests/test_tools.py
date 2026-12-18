@@ -19,6 +19,21 @@ TASKS = {
 }
 
 
+def test_video_ef_uses_area_length_volume_from_lv_masks():
+    from tools.predict import video_ed_es_ef
+    masks = np.zeros((2, 30, 30), np.uint8)
+    masks[0, 2:22, 5:15] = 1  # area 200, long axis 20
+    masks[1, 2:22, 5:10] = 1  # area 100, long axis 20 -> volume ratio 4:1
+    ed, es, ef = video_ed_es_ef(masks)
+    assert (ed, es) == (0, 1)
+    assert ef == pytest.approx(75.0)
+
+
+def test_video_ef_is_omitted_when_lv_masks_have_no_volume():
+    from tools.predict import video_ed_es_ef
+    assert video_ed_es_ef(np.zeros((3, 8, 8), np.uint8)) == (0, 0, None)
+
+
 def _write_csv(path, rows):
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
