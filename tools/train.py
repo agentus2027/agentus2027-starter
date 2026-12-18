@@ -64,7 +64,9 @@ class ImageDataset(torch.utils.data.Dataset):
         if path.is_file():
             return torch.from_numpy(np.array(np.load(path, allow_pickle=False), copy=True))
         x = C.image_to_tensor(C.load_image_rgb(self.root / image_path), self.size)
-        np.save(path, x.numpy(), allow_pickle=False)
+        tmp = path.with_name(f"{path.stem}.{os.getpid()}.tmp.npy")  # atomic: data-loader workers share the cache
+        np.save(tmp, x.numpy(), allow_pickle=False)
+        os.replace(tmp, path)
         return x
 
     def __getitem__(self, i):
