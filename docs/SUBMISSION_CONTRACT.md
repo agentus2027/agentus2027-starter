@@ -214,7 +214,8 @@ Practical consequences:
 Local test, as the organisers run it:
 
 ```bash
-DOCKER_BUILDKIT=1 docker build -f baseline/docker/Dockerfile -t my-agent:dev .
+docker buildx build --load --build-context data=data/train \
+  -f baseline/docker/Dockerfile -t my-agent:dev .
 mkdir -p runs/docker && chmod a+rwx runs/docker      # uid 10001 must be able to write /output
 docker run --rm --gpus all --network none --read-only --tmpfs /tmp:rw,exec,size=8g --user 10001:10001 \
   -v "$PWD/examples/train_requests:/input:ro" -v "$PWD/runs/docker:/output" my-agent:dev run

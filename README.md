@@ -178,16 +178,20 @@ read-only `/input` and a writable `/output`, one 24 GB GPU, an image of at most 
 per request (then SIGTERM, SIGKILL 60 s later). Declare every shipped weight file in `WEIGHTS_LICENSES.yaml`.
 
 ```bash
-DOCKER_BUILDKIT=1 docker build -f baseline/docker/Dockerfile -t agentus-starter:dev .
+docker buildx build --load --build-context data=data/train \
+  -f baseline/docker/Dockerfile -t agentus-starter:dev .
 mkdir -p runs/docker && chmod a+rwx runs/docker      # the container runs as uid 10001 and must write here
 docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,size=8g --user 10001:10001 \
   -v "$PWD/examples/train_requests:/input:ro" -v "$PWD/runs/docker:/output" agentus-starter:dev run
 ```
 
-The template image contains `baseline/` and the code of `tools/`, but no PyTorch and no weights. To ship
-your trained tools, uncomment the marked lines of `baseline/docker/Dockerfile` (install
-`tools/requirements.txt`, copy `runs/tools/` into the image, set `AGENT_MODELS`) and allow `runs/tools/`
-in `Dockerfile.dockerignore`. `AGENT_MODELS` makes `execute` / `run` use them whatever command the organisers pass.
+The named `data` context contributes only `tasks.json`; the data package is not sent in the main build
+context. The template image contains `baseline/` and the code of `tools/`, but no PyTorch and no weights.
+To ship trained tools, uncomment the marked lines of `baseline/docker/Dockerfile` (install
+`tools/requirements.txt`, copy the named `models` context, set `AGENT_MODELS`) and add
+`--build-context models=runs/tools` to the command. `AGENT_MODELS` makes `execute` / `run` use them whatever
+command the organisers pass. On Windows, Docker Desktop stores build layers in its Docker/WSL disk image;
+move that disk image or keep the named contexts on a roomier drive if the default drive is short on space.
 
 ## 6. Scoring (overview)
 

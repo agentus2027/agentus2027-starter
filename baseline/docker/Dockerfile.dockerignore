@@ -1,7 +1,5 @@
-# allow-list: only what the image needs (never the data packages, except the task catalogue)
+# allow-list for the main context; data and optional models use named BuildKit contexts
 *
 !baseline/**
 !tools/**
-# trained tools, if you ship them: !runs/tools/**
-!data/train/tasks.json
 **/__pycache__
