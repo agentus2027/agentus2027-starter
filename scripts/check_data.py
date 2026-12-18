@@ -19,6 +19,7 @@ import csv
 import hashlib
 import json
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -26,6 +27,26 @@ sys.path.insert(0, str(HERE))
 
 from datapolicy import (FORBIDDEN_PART, PACKAGES, REQUIRED_TOP, ROOT_EXTRA, VAL_INPUT_KEYS, VAL_META_COLUMNS,  # noqa: E402
                         VAL_REQUEST_KEYS, forbidden_reason, is_hidden_name)
+
+PROGRESS_FILES = 2000
+PROGRESS_SECONDS = 5.0
+
+
+class FileProgress:
+    def __init__(self, verb: str, total: int):
+        self.verb, self.total = verb, total
+        self.started = self.last = time.monotonic()
+
+    def update(self, done: int) -> None:
+        now = time.monotonic()
+        if done < self.total and done % PROGRESS_FILES and now - self.last < PROGRESS_SECONDS:
+            return
+        elapsed = max(now - self.started, 1e-6)
+        rate = done / elapsed
+        eta = (self.total - done) / rate if rate else 0.0
+        eta_text = f"{eta / 60:.1f} min" if eta >= 60 else f"{eta:.0f} s"
+        print(f"  {self.verb} {done:,} / {self.total:,} files ({rate:,.0f}/s, ETA {eta_text})", flush=True)
+        self.last = now
 
 
 def _sha256(path: Path) -> str:
@@ -75,15 +96,19 @@ def check(data: Path, require=None, checksums: bool = False) -> list[str]:
             target = pkg / req.rstrip("/")
             if not (target.is_dir() if req.endswith("/") else target.is_file()):
                 problems.append(f"{name}/{req}: missing")
-        for p in sorted(pkg.rglob("*")):
+        entries = sorted(pkg.rglob("*"))
+        progress = FileProgress(f"checked {name}", len(entries))
+        for done, p in enumerate(entries, 1):
             rel = p.relative_to(pkg).parts
             if p.is_dir():
                 if any(is_hidden_name(x) or FORBIDDEN_PART.match(x) for x in rel):
                     problems.append(f"{name}/{'/'.join(rel)}: hidden or held-out folder")
+                progress.update(done)
                 continue
             why = forbidden_reason(name, rel)
             if why:
                 problems.append(f"{name}/{'/'.join(rel)}: {why}")
+            progress.update(done)
         if checksums:
             problems += _check_sums(pkg, name)
     if (data / "val_inputs").is_dir():
@@ -125,15 +150,16 @@ def _check_sums(pkg: Path, name: str) -> list[str]:
     if not ck.is_file():
         return [f"{name}: CHECKSUMS.sha256 missing"]
     listed, bad = set(), []
-    for line in ck.read_text(encoding="utf-8").split("\n"):
-        if not line.strip():
-            continue
+    lines = [line for line in ck.read_text(encoding="utf-8").split("\n") if line.strip()]
+    progress = FileProgress("verified", len(lines))
+    for done, line in enumerate(lines, 1):
         digest, rel = line.split(None, 1)
         rel = rel.strip().lstrip("*")
         listed.add(rel)
         f = pkg / rel
         if not f.is_file() or _sha256(f) != digest:
             bad.append(rel)
+        progress.update(done)
     unlisted = [p.relative_to(pkg).as_posix() for p in pkg.rglob("*")
                 if p.is_file() and p != ck and p.relative_to(pkg).as_posix() not in listed]
     out = [f"{name}: checksum mismatch or missing file {r}" for r in bad[:10]]

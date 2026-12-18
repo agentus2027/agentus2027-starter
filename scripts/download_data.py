@@ -53,11 +53,30 @@ from datapolicy import (PACKAGES, VAL_INPUT_KEYS, VAL_META_COLUMNS, VAL_REQUEST_
 
 PLACEHOLDER_PREFIX = "TODO"
 CHUNK = 1 << 20
+PROGRESS_FILES = 2000
+PROGRESS_SECONDS = 5.0
 # Text files are split on "\n" only: str.splitlines() also splits on U+2028 / U+0085 inside an instruction.
 
 
 class DataError(RuntimeError):
     pass
+
+
+class FileProgress:
+    def __init__(self, verb: str, total: int):
+        self.verb, self.total = verb, total
+        self.started = self.last = time.monotonic()
+
+    def update(self, done: int) -> None:
+        now = time.monotonic()
+        if done < self.total and done % PROGRESS_FILES and now - self.last < PROGRESS_SECONDS:
+            return
+        elapsed = max(now - self.started, 1e-6)
+        rate = done / elapsed
+        eta = (self.total - done) / rate if rate else 0.0
+        eta_text = f"{eta / 60:.1f} min" if eta >= 60 else f"{eta:.0f} s"
+        print(f"  {self.verb} {done:,} / {self.total:,} files ({rate:,.0f}/s, ETA {eta_text})", flush=True)
+        self.last = now
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -139,7 +158,8 @@ def safe_extract(archive: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     root = dest.resolve()
     with zipfile.ZipFile(archive) as z:
-        for info in z.infolist():
+        infos = z.infolist()
+        for info in infos:
             name = info.filename.replace("\\", "/")
             p = PurePosixPath(name)
             if p.is_absolute() or ".." in p.parts or (p.parts and ":" in p.parts[0]):
@@ -147,8 +167,15 @@ def safe_extract(archive: Path, dest: Path) -> None:
             target = (dest / Path(*p.parts)).resolve() if p.parts else root
             if target != root and root not in target.parents:
                 raise DataError(f"{archive.name}: member {info.filename!r} escapes the folder; archive refused")
-        print(f"  extracting {len(z.infolist())} files of {archive.name} into {dest} ...", flush=True)
-        z.extractall(dest)
+        files = [info for info in infos if not info.is_dir()]
+        print(f"  extracting {len(files)} files of {archive.name} into {dest} ...", flush=True)
+        progress = FileProgress("extracted", len(files))
+        done = 0
+        for info in infos:
+            z.extract(info, dest)
+            if not info.is_dir():
+                done += 1
+                progress.update(done)
 
 
 def find_package_roots(staging: Path, expected: str) -> dict[str, Path]:
@@ -181,12 +208,14 @@ def verify_package_checksums(pkg: Path, name: str) -> int:
         return 0
     print(f"  verifying the SHA-256 of {len(sums)} files of {name} ...", flush=True)
     bad = []
-    for rel, digest in sums.items():
+    progress = FileProgress("verified", len(sums))
+    for done, (rel, digest) in enumerate(sums.items(), 1):
         f = pkg / rel
         if not f.is_file():
             bad.append(f"missing {rel}")
         elif sha256_file(f) != digest:
             bad.append(f"corrupt {rel}")
+        progress.update(done)
     if bad:
         raise DataError(f"{name}: CHECKSUMS.sha256 failed for {len(bad)} file(s), e.g. {bad[:5]}")
     print(f"  [checksums ok] {name}: {len(sums)} files")

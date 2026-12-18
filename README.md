@@ -75,6 +75,8 @@ page instead of the archive, so download them in a browser and use `--archive-di
 file under another name (for example `agentus2027_train (1).zip`), rename it. The SHA-256 values are pinned
 in `scripts/packages.json`. For a direct link that returns the file itself, the
 script can also download it (`--url train=<link>`); it stops with an error if it receives an HTML page.
+Extraction and per-file checksum verification can take tens of minutes on Windows/NTFS. Both data scripts
+print file counts, throughput and an ETA at least every 2,000 files or five seconds while they work.
 
 Data release **v2.1** (17 December 2026) contains both packages, `train` and `val_inputs`; use v2.1 only and do
 not mix it with files of an earlier release. Download both archives into one folder and install them together

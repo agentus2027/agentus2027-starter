@@ -135,6 +135,24 @@ def test_zip_slip_refused(tmp_path):
     assert not (tmp_path / "escape.txt").exists()
 
 
+def test_extract_and_checksum_checks_report_progress(tmp_path, capsys, monkeypatch):
+    src = fakepkg.make_train(tmp_path / "src")
+    archive = tmp_path / "train.zip"
+    fakepkg.zip_dir(src, archive)
+    monkeypatch.setattr(dd, "PROGRESS_FILES", 1)
+    monkeypatch.setattr(dd, "PROGRESS_SECONDS", 0.0)
+    extracted = tmp_path / "extracted"
+    dd.safe_extract(archive, extracted)
+    assert dd.verify_package_checksums(extracted, "train") > 0
+    out = capsys.readouterr().out
+    assert "extracted 1 /" in out and "verified 1 /" in out and "ETA" in out
+
+    monkeypatch.setattr(check_data, "PROGRESS_FILES", 1)
+    monkeypatch.setattr(check_data, "PROGRESS_SECONDS", 0.0)
+    assert check_data._check_sums(extracted, "train") == []
+    assert "verified 1 /" in capsys.readouterr().out
+
+
 def test_rerun_is_idempotent(tmp_path):
     adir, shas = _archives(tmp_path, dirty=True)
     assert _run(tmp_path, adir, shas) == 0
