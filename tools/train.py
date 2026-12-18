@@ -13,6 +13,7 @@ Training code adapted from a co-organiser's task-tool baseline (see tools/README
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -36,8 +37,11 @@ from tools import models as M  # noqa: E402
 
 # ----------------------------------------------------------------------------- datasets
 class ImageDataset(torch.utils.data.Dataset):
-    def __init__(self, samples, spec, train_dir: Path, size: int, augment: bool):
+    def __init__(self, samples, spec, train_dir: Path, size: int, augment: bool, cache_dir: Path | None = None):
         self.samples, self.spec, self.root, self.size, self.augment = samples, spec, Path(train_dir), size, augment
+        self.cache_dir = Path(cache_dir) if cache_dir else None
+        if self.cache_dir:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.otype, self.n = spec["output_type"], C.num_outputs(spec)
 
     def __len__(self):
@@ -52,12 +56,27 @@ class ImageDataset(torch.utils.data.Dataset):
             x = x + torch.randn_like(x) * random.uniform(0.0, 0.1)
         return x
 
+    def _input_tensor(self, image_path: str) -> torch.Tensor:
+        if not self.cache_dir:
+            return C.image_to_tensor(C.load_image_rgb(self.root / image_path), self.size)
+        key = hashlib.sha1(image_path.encode()).hexdigest()
+        path = self.cache_dir / f"{key}.npy"
+        if path.is_file():
+            return torch.from_numpy(np.array(np.load(path, allow_pickle=False), copy=True))
+        x = C.image_to_tensor(C.load_image_rgb(self.root / image_path), self.size)
+        np.save(path, x.numpy(), allow_pickle=False)
+        return x
+
     def __getitem__(self, i):
         s = self.samples[i]
         r0 = s["rows"][0]
-        img = C.load_image_rgb(self.root / r0["image_path"])
-        h, w = img.shape[:2]
-        x = C.image_to_tensor(img, self.size)
+        x = self._input_tensor(r0["image_path"])
+        h = w = None
+        if self.otype in {"regression", "detection"}:
+            if r0.get("height") and r0.get("width"):
+                h, w = int(r0["height"]), int(r0["width"])
+            else:
+                h, w = C.load_image_rgb(self.root / r0["image_path"]).shape[:2]
         if self.augment:
             x = self._aug(x)
         if self.otype == "segmentation":
@@ -217,13 +236,13 @@ def evaluate(model, loader, otype, n, dev):
 
 
 # ----------------------------------------------------------------------------- main
-def build_loaders(kind, spec, samples_tr, samples_ho, train_dir, cfg, workers):
+def build_loaders(kind, spec, samples_tr, samples_ho, train_dir, cfg, workers, cache_dir=None):
     size = int(cfg.get("input_size", 256))
     bs = int(cfg["train"]["batch_size"])
     kw = dict(num_workers=workers, collate_fn=collate, persistent_workers=workers > 0)
     if kind == "image":
-        tr = ImageDataset(samples_tr, spec, train_dir, size, augment=True)
-        ho = ImageDataset(samples_ho, spec, train_dir, size, augment=False)
+        tr = ImageDataset(samples_tr, spec, train_dir, size, augment=True, cache_dir=cache_dir)
+        ho = ImageDataset(samples_ho, spec, train_dir, size, augment=False, cache_dir=cache_dir)
     elif kind == "video":
         tr = VideoFrameDataset(samples_tr, train_dir, size, int(cfg["train"].get("frames_per_case", 4)))
         ho = VideoFrameDataset(samples_ho, train_dir, size, 2, augment=False)
@@ -242,6 +261,7 @@ def main(argv=None) -> int:
     ap.add_argument("--max-steps", type=int, help="stop after this many optimiser steps (smoke tests)")
     ap.add_argument("--limit", type=int, help="use at most N train and N//4 holdout cases (smoke tests)")
     ap.add_argument("--input-size", type=int, help="override input_size")
+    ap.add_argument("--cache", type=Path, help="cache preprocessed 2D inputs under DIR (off by default)")
     ap.add_argument("--holdout-file", type=Path,
                     help="input paths to hold out, one per line; overrides the configured holdout fraction")
     ap.add_argument("--no-pretrained", action="store_true", help="random init (no ImageNet download)")
@@ -298,7 +318,8 @@ def main(argv=None) -> int:
                                                   "holdout_case_ids": [s["case_id"] for s in s_ho]}, indent=1))
     print(f"[{task}] {kind}/{otype} classes/points={n} train={len(s_tr)} holdout={len(s_ho)} device={dev}", flush=True)
 
-    tr_dl, ho_dl = build_loaders(kind, spec, s_tr, s_ho, train_dir, cfg, a.workers)
+    cache_dir = a.cache / task / str(int(cfg.get("input_size", 256))) if a.cache and kind == "image" else None
+    tr_dl, ho_dl = build_loaders(kind, spec, s_tr, s_ho, train_dir, cfg, a.workers, cache_dir)
     model = M.build_model(kind, otype, n, cfg, pretrained=not a.no_pretrained).to(dev)
     lr, wd = float(tc["lr"]), float(tc.get("weight_decay", 1e-4))
     if kind == "image":  # encoder at the base LR, decoder + head at head_lr_mult x LR (as in the original code)

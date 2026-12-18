@@ -56,6 +56,11 @@ Useful flags: `--epochs`, `--input-size`, `--holdout-file`, `--device`, `--worke
 process; capped at 8 by default because containers often report the host's core count), and for quick checks
 `--limit N` (N train cases), `--max-steps K`, `--no-pretrained`.
 
+For 2D tasks, `--cache DIR` stores decoded, resized and normalised inputs under `DIR/<task>/<input-size>/`
+and reuses them in later epochs or runs; it is off by default. On Windows the data loader uses spawned
+workers, so start with `--workers 0` when populating or diagnosing a cache, then raise the worker count if
+that is faster on your storage.
+
 **Offline training.** `encoder_weights: imagenet` (the default) downloads the ImageNet weights of the
 encoder at the start of training, which needs internet access. On an offline machine either pass
 `--no-pretrained` (random initialisation) or download the weights once on a connected machine and copy

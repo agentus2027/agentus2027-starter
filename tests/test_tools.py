@@ -77,6 +77,29 @@ def train_dir(tmp_path):
     return root
 
 
+def test_image_dataset_reuses_preprocessed_disk_cache(train_dir, tmp_path, monkeypatch):
+    from tools import common as C
+    from tools.train import ImageDataset
+    samples = C.group_cases(C.read_manifest(train_dir, "cls_x"), TASKS["cls_x"])
+    calls = 0
+    real_load = C.load_image_rgb
+
+    def counted_load(path):
+        nonlocal calls
+        calls += 1
+        return real_load(path)
+
+    monkeypatch.setattr(C, "load_image_rgb", counted_load)
+    cache = tmp_path / "cache"
+    first = ImageDataset(samples, TASKS["cls_x"], train_dir, 32, augment=False, cache_dir=cache)
+    x1, y1 = first[0]
+    second = ImageDataset(samples, TASKS["cls_x"], train_dir, 32, augment=False, cache_dir=cache)
+    x2, y2 = second[0]
+    assert calls == 1
+    assert torch.equal(x1, x2) and torch.equal(y1, y2)
+    assert len(list(cache.glob("*.npy"))) == 1
+
+
 @pytest.mark.parametrize("task", sorted(TASKS))
 def test_train_then_predict_holdout(tmp_path, train_dir, task):
     from tools import predict, train
@@ -84,12 +107,14 @@ def test_train_then_predict_holdout(tmp_path, train_dir, task):
     cfg.write_text(f"task_id: {task}\ninput_size: 64\nmodel:\n  encoder: resnet18\n"
                    "train:\n  epochs: 1\n  batch_size: 4\n  lr: 1.0e-3\n  holdout: 0.25\n  seed: 1\n")
     runs = tmp_path / "runs"
+    cache = tmp_path / "cache"
     holdout_file = tmp_path / "holdout.txt"
     holdout_file.write_text("images/img_000000.png\n")
     assert train.main(["--config", str(cfg), "--data", str(train_dir), "--out", str(runs),
                        "--holdout-file", str(holdout_file), "--no-pretrained", "--workers", "0",
-                       "--device", "cpu"]) == 0
+                       "--cache", str(cache), "--device", "cpu"]) == 0
     assert (runs / task / "best.pt").is_file()
+    assert list((cache / task / "64").glob("*.npy"))
     hold = json.loads((runs / task / "holdout.json").read_text())
     assert hold["holdout_keys"] == ["images/img_000000.png"]
     assert hold["holdout_file"] == str(holdout_file)
