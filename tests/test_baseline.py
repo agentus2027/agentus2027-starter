@@ -200,6 +200,16 @@ def test_report_states_each_structure_with_official_presence_vocabulary(task_id,
     assert all(phrase in text for phrase in accepted_phrases)
 
 
+def test_report_states_absent_structures():
+    from baseline.report import write_report
+    spec = {"output_type": "segmentation", "background_label_id": 0,
+            "label_map": {"0": "background", "1": "Artery", "2": "Liver"}}
+    rep = write_report("seg_fetal_abdomen", spec, "image", "completed", {"mask_path": "mask.png"}, [0, 2])
+    assert "The Liver is present." in rep["findings"] and "The Artery is not present." in rep["findings"]
+    rep = write_report("seg_fetal_abdomen", spec, "image", "completed", {"mask_path": "mask.png"}, [0])
+    assert "The Artery is not present. The Liver is not present." in rep["findings"]
+
+
 @pytest.mark.parametrize(("task_id", "point_names", "landmark_sentence"), [
     ("reg_angle_of_progression", ["PS left landmark", "PS right landmark", "FH key landmark"],
      "the pubic symphysis and fetal head landmarks are identified"),

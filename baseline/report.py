@@ -91,10 +91,13 @@ def write_report(task_id: str, spec: dict, modality: str, status: str, predictio
         shown = [_report_name(task_id, labels[i]) for i in sorted(present or []) if i != bg and i in labels]
         if present is None:
             findings.append("Segmentation mask produced.")
-        elif shown:
-            findings.extend(f"The {name} is present." for name in shown)
         else:
-            findings.append("No target structure segmented.")
+            if shown:
+                findings.extend(f"The {name} is present." for name in shown)
+            else:
+                findings.append("No target structure segmented.")
+            findings.extend(f"The {_report_name(task_id, labels[i])} is not present." for i in sorted(labels)
+                            if i != bg and i not in set(present))
         if normalize_modality(modality) == "video" and prediction.get("ef_percent") is not None:
             findings.append(f"Ejection fraction: {float(prediction['ef_percent']):.0f} %.")
         conclusion = "Segmentation available for review." if shown or present is None else \
