@@ -34,6 +34,15 @@ def test_video_ef_is_omitted_when_lv_masks_have_no_volume():
     assert video_ed_es_ef(np.zeros((3, 8, 8), np.uint8)) == (0, 0, None)
 
 
+def test_holdout_split_uses_a_global_hash_threshold():
+    from tools.common import holdout_split
+    samples = [{"key": f"images/img_{i:06d}.png"} for i in range(8)]
+    train_samples, holdout_samples = holdout_split(samples, 0.25, seed=1)
+    assert [s["key"] for s in holdout_samples] == [
+        "images/img_000001.png", "images/img_000005.png", "images/img_000006.png", "images/img_000007.png"]
+    assert {s["key"] for s in train_samples}.isdisjoint(s["key"] for s in holdout_samples)
+
+
 def _write_csv(path, rows):
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -75,11 +84,16 @@ def test_train_then_predict_holdout(tmp_path, train_dir, task):
     cfg.write_text(f"task_id: {task}\ninput_size: 64\nmodel:\n  encoder: resnet18\n"
                    "train:\n  epochs: 1\n  batch_size: 4\n  lr: 1.0e-3\n  holdout: 0.25\n  seed: 1\n")
     runs = tmp_path / "runs"
+    holdout_file = tmp_path / "holdout.txt"
+    holdout_file.write_text("images/img_000000.png\n")
     assert train.main(["--config", str(cfg), "--data", str(train_dir), "--out", str(runs),
-                       "--no-pretrained", "--workers", "0", "--device", "cpu"]) == 0
+                       "--holdout-file", str(holdout_file), "--no-pretrained", "--workers", "0",
+                       "--device", "cpu"]) == 0
     assert (runs / task / "best.pt").is_file()
     hold = json.loads((runs / task / "holdout.json").read_text())
-    assert hold["holdout_keys"] and not set(hold["holdout_keys"]) & set(hold["train_keys"])
+    assert hold["holdout_keys"] == ["images/img_000000.png"]
+    assert hold["holdout_file"] == str(holdout_file)
+    assert not set(hold["holdout_keys"]) & set(hold["train_keys"])
     out = tmp_path / "pred"
     assert predict.main(["--models", str(runs), "--input", str(train_dir), "--holdout", task,
                          "--output", str(out), "--device", "cpu"]) == 0

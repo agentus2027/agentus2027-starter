@@ -242,6 +242,8 @@ def main(argv=None) -> int:
     ap.add_argument("--max-steps", type=int, help="stop after this many optimiser steps (smoke tests)")
     ap.add_argument("--limit", type=int, help="use at most N train and N//4 holdout cases (smoke tests)")
     ap.add_argument("--input-size", type=int, help="override input_size")
+    ap.add_argument("--holdout-file", type=Path,
+                    help="input paths to hold out, one per line; overrides the configured holdout fraction")
     ap.add_argument("--no-pretrained", action="store_true", help="random init (no ImageNet download)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--device", default=None)
@@ -270,12 +272,28 @@ def main(argv=None) -> int:
     dev = torch.device(a.device or ("cuda" if torch.cuda.is_available() else "cpu"))
 
     samples = C.group_cases(C.read_manifest(train_dir, task), spec)
-    s_tr, s_ho = C.holdout_split(samples, float(tc.get("holdout", 0.15)), seed)
+    if a.holdout_file:
+        if not a.holdout_file.is_file():
+            ap.error(f"--holdout-file not found: {a.holdout_file}")
+        holdout_keys = {line.strip().replace("\\", "/").removeprefix("./")
+                        for line in a.holdout_file.read_text(encoding="utf-8").split("\n") if line.strip()}
+        s_tr = [s for s in samples if s["key"] not in holdout_keys]
+        s_ho = [s for s in samples if s["key"] in holdout_keys]
+        if not s_ho:
+            ap.error(f"--holdout-file contains no input paths for task {task}")
+        if not s_tr:
+            ap.error(f"--holdout-file leaves no training inputs for task {task}")
+    else:
+        s_tr, s_ho = C.holdout_split(samples, float(tc.get("holdout", 0.15)), seed)
+        if not s_ho:
+            ap.error(f"global holdout threshold selected no inputs for task {task}; use --holdout-file")
     if a.limit:
         s_tr, s_ho = s_tr[:a.limit], s_ho[:max(2, a.limit // 4)]
     out = Path(a.out) / task
     out.mkdir(parents=True, exist_ok=True)
-    (out / "holdout.json").write_text(json.dumps({"task_id": task, "seed": seed, "train_keys": [s["key"] for s in s_tr],
+    (out / "holdout.json").write_text(json.dumps({"task_id": task, "seed": seed,
+                                                  "holdout_file": str(a.holdout_file) if a.holdout_file else None,
+                                                  "train_keys": [s["key"] for s in s_tr],
                                                   "holdout_keys": [s["key"] for s in s_ho],
                                                   "holdout_case_ids": [s["case_id"] for s in s_ho]}, indent=1))
     print(f"[{task}] {kind}/{otype} classes/points={n} train={len(s_tr)} holdout={len(s_ho)} device={dev}", flush=True)

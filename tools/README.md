@@ -45,11 +45,14 @@ Each run writes `runs/tools/<task_id>/best.pt` (weights + config + the task entr
 
 **Model selection.** Train only on `data/train`. The validation package has no labels, so the best epoch
 is selected on a deterministic holdout of the train cases (`train.holdout`, default 15 %, grouped by
-input file, fixed `seed`). Holdout metrics are computed on the training grid: mean foreground Dice
+input file, fixed `seed`). The default split uses a fixed hash threshold, so the same input path is held
+out for every task that contains it. For a shared split you control explicitly, pass `--holdout-file FILE`
+with one input path per line; it overrides `train.holdout` for every tool trained with that file. Holdout
+metrics are computed on the training grid: mean foreground Dice
 (segmentation), macro F1 (classification), AP at IoU 0.5 (detection), mean landmark error as a fraction
 of the image size (regression). They approximate, but are not, the official metrics.
 
-Useful flags: `--epochs`, `--input-size`, `--device`, `--workers`, `--threads` (CPU threads of the main
+Useful flags: `--epochs`, `--input-size`, `--holdout-file`, `--device`, `--workers`, `--threads` (CPU threads of the main
 process; capped at 8 by default because containers often report the host's core count), and for quick checks
 `--limit N` (N train cases), `--max-steps K`, `--no-pretrained`.
 

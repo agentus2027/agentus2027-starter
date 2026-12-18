@@ -59,14 +59,14 @@ def group_cases(rows: list[dict], spec: dict) -> list[dict]:
 def holdout_split(samples: list[dict], frac: float, seed: int) -> tuple[list[dict], list[dict]]:
     """Deterministic train-internal holdout (grouped by input file) for model selection.
 
-    The validation package has no labels, so model selection uses a slice of the official train split.
+    The fixed hash threshold gives an input the same assignment in every task that contains it.
     """
     def u(s):
         h = hashlib.sha1(f"{seed}:{s['key']}".encode()).hexdigest()
         return int(h[:12], 16) / 16 ** 12
-    ranked = sorted(samples, key=u)
-    n_hold = max(1, int(round(len(samples) * frac))) if len(samples) > 1 else 0
-    return ranked[n_hold:], ranked[:n_hold]
+    holdout = [s for s in samples if u(s) < frac]
+    train = [s for s in samples if u(s) >= frac]
+    return train, holdout
 
 
 # ----------------------------------------------------------------------------- 2D images
