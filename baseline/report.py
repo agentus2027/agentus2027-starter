@@ -1,10 +1,11 @@
 """Plain template report writer.
 
-Image-level facts only: the type of analysis, the modality, and what the prediction shows (class,
-number of boxes, segmented structures, landmarks placed). It never states measurements in mm,
-gestational age or measurements in mm. The trained cine-loop tool estimates ejection fraction from
-its ED/ES masks; stronger submissions can derive other clinical quantities from their predictions
-(``input.pixel_spacing_mm`` is given for 2D images whose spacing is known).
+Image-level facts: the type of analysis, the modality, and what the prediction shows (class, number of
+boxes, segmented structures, landmarks placed), in the wording the report scorer recognises. It never
+states measurements in mm or gestational age. The only clinical quantity it reports is the ejection
+fraction of a cine loop, when the trained video tool estimated it from its ED/ES masks. Stronger
+submissions can derive other quantities from their predictions (``input.pixel_spacing_mm`` is given for
+2D images whose spacing is known).
 """
 from __future__ import annotations
 
