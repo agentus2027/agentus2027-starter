@@ -182,8 +182,11 @@ The full contract (request fields, `routing.jsonl`, `reports.jsonl`, prediction 
 
 In short: the image's entry point takes `route`, `execute` (never sees the instruction; accepts
 `--routing`, `--reports-name`, `--artifacts-dir`) or `run`; it runs offline as `--user 10001` with a
-read-only `/input` and a writable `/output`, one 24 GB GPU, an image of at most 20 GB, and 10 min + 5 s
-per request (then SIGTERM, SIGKILL 60 s later). Declare every shipped weight file in `WEIGHTS_LICENSES.yaml`.
+read-only `/input` and a writable `/output` (~10 GB), one RTX 4090 GPU (24 GB, ~23 GB usable), 8 GB of shared
+memory and an image of at most 20 GB. The time limit is **one budget for the whole run**: 10 min + 5 s × the
+number of requests (not 10 min per request); then SIGTERM, SIGKILL 60 s later. The runtime table in
+[docs/SUBMISSION_CONTRACT.md §3](docs/SUBMISSION_CONTRACT.md#3-docker-image-final-test) is the reference.
+Declare every shipped weight file in `WEIGHTS_LICENSES.yaml`.
 
 ```bash
 docker buildx build --load --build-context data=data/train \

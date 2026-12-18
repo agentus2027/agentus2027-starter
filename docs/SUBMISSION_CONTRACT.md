@@ -186,13 +186,13 @@ independently of routing. Your tools must therefore never depend on the instruct
 
 | limit | value |
 |---|---|
-| GPU | one GPU with 24 GB |
+| GPU | 1 × NVIDIA RTX 4090, 24 GB (~23 GB usable) |
 | network | none (`--network none`): every model and weight file must be inside the image |
 | image size | at most 20 GB uncompressed |
-| memory / CPU | 32 GB RAM, 8 CPUs |
-| file system | root file system read-only; `/input` read-only; `/output` writable; `/tmp` is a tmpfs |
+| memory / CPU | 32 GB RAM (no swap), 8 CPUs, 8 GB shared memory (`/dev/shm`) |
+| file system | root file system read-only; `/input` read-only; `/output` writable (quota ~10 GB); `/tmp` is a tmpfs (8 GB, counts against RAM) |
 | user | arbitrary non-root user (`--user 10001:10001`): every file in the image must be world-readable, and the agent must write only to `/output` and `/tmp` |
-| time | 10 min + 5 s per request for the whole run (`route` + `execute`); then SIGTERM, and SIGKILL 60 s later |
+| time | **one budget for the whole run** (`route` + `execute`): 10 min + 5 s × the number of requests, not per request; then SIGTERM, and SIGKILL 60 s later |
 
 Practical consequences:
 
